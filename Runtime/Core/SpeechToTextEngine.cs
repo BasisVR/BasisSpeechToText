@@ -51,6 +51,7 @@ namespace Basis.SpeechToText
         private int _state;
         private float _progress;
         private int _busy;
+        private volatile string _menuLanguage;
 
         public SpeechModel Model { get; }
         public SpeechToTextState State => (SpeechToTextState)Volatile.Read(ref _state);
@@ -60,6 +61,12 @@ namespace Basis.SpeechToText
         public Exception Error { get; private set; }
         /// <summary>A sentence is being written down.</summary>
         public bool Busy => Volatile.Read(ref _busy) != 0;
+        /// <summary>The menu's language, which detecting expects until one was heard clearly. Any thread.</summary>
+        public string MenuLanguage
+        {
+            get => _menuLanguage;
+            set => _menuLanguage = value;
+        }
 
         public SpeechToTextEngine(SpeechModel model, string root)
         {
@@ -216,7 +223,7 @@ namespace Basis.SpeechToText
                         discards = _discards;
                         _busy = 1;
                     }
-                    SpeechResult result = recognizer.Recognize(next.Audio, next.Audio.Length, next.Language, next.ToEnglish);
+                    SpeechResult result = recognizer.Recognize(next.Audio, next.Audio.Length, next.Language, next.ToEnglish, _menuLanguage);
                     lock (_gate)
                     {
                         _busy = 0;
