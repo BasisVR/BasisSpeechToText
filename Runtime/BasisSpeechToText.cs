@@ -92,6 +92,7 @@ namespace Basis.SpeechToText
             {
                 return;
             }
+            engine.MenuLanguage = SpeechToTextRules.MenuLanguage(BasisLocalization.CurrentLanguage);
 
             bool may = MayListen();
             if (_listening && !may)

@@ -54,6 +54,7 @@ namespace Basis.SpeechToText
         private readonly string[] _outputNames;
         private readonly long[] _emptyPast;
         private readonly int _pastCount;
+        private string _heard;
 
         public SpeechRecognizer(string folder, int threads)
         {
@@ -110,7 +111,8 @@ namespace Basis.SpeechToText
         /// <param name="audio">16 kHz mono samples, 30 seconds at most.</param>
         /// <param name="language">The spoken language's code, or null to detect it.</param>
         /// <param name="toEnglish">Translate to English instead of writing the language spoken.</param>
-        public SpeechResult Recognize(float[] audio, int count, string language, bool toEnglish)
+        /// <param name="menuLanguage">The language to expect until one was heard clearly, or null.</param>
+        public SpeechResult Recognize(float[] audio, int count, string language, bool toEnglish, string menuLanguage)
         {
             _features.Compute(audio, count, _mel);
             using OrtValue mel = OrtValue.CreateTensorValueFromMemory(_mel, new long[] { 1, SpeechFeatures.Bands, SpeechFeatures.Frames });
@@ -125,7 +127,15 @@ namespace Basis.SpeechToText
                 noSpeech = Probability(first, SpeechVocabulary.NoSpeech);
                 if (languageToken < 0)
                 {
-                    languageToken = Highest(first, SpeechVocabulary.FirstLanguage, SpeechVocabulary.FirstLanguage + SpeechVocabulary.Languages.Length);
+                    ReadOnlySpan<float> languages = first.Slice(SpeechVocabulary.FirstLanguage, SpeechVocabulary.Languages.Length);
+                    int likeliest = Highest(languages, 0, languages.Length);
+                    float probability = Probability(languages, likeliest);
+                    string spoken = SpeechToTextRules.SpokenLanguage(SpeechVocabulary.Languages[likeliest], probability, _heard, menuLanguage);
+                    if (probability >= SpeechToTextRules.SureOfLanguage)
+                    {
+                        _heard = spoken;
+                    }
+                    languageToken = SpeechVocabulary.LanguageToken(spoken);
                 }
             }
 
